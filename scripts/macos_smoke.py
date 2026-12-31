@@ -74,6 +74,39 @@ def max_preview(request, project):
     assert "Срок сегодня" in part["text"] and not request("max_auto_status")["history"]
 
 
+def reports_and_recovery(request, profile):
+    """Check actual files and recovery via the desktop DTOs in the temporary profile."""
+    from zipfile import ZipFile
+
+    current = request("read")
+    report = request("report", filters={})
+    for extension in ("xlsx", "pdf"):
+        exported = request("export", filters={}, format=extension, fingerprint=report["fingerprint"])
+        path = Path(exported["path"])
+        assert path.resolve(strict=True).parent == profile / "exports"
+        assert path.suffix == "." + extension and path.stat().st_size > 1000
+        if extension == "xlsx":
+            with ZipFile(path) as book:
+                assert book.testzip() is None and "xl/workbook.xml" in book.namelist()
+        else:
+            raw = path.read_bytes()
+            assert raw.startswith(b"%PDF-") and raw.rstrip().endswith(b"%%EOF")
+        print("Native report", extension, path.stat().st_size, flush=True)
+
+    backup = request("backup")
+    action = dict(kind="save", table="notes", version=current["version"],
+                  data={"text": "Проверка восстановления"})
+    draft = request("preview", action=action)
+    request("confirm", action=action, token=draft["token"])
+    modified = request("read")
+    assert len(modified["notes"]) == len(current["notes"]) + 1
+    request("restore", name=backup["name"], sha256=backup["sha256"], version=modified["version"])
+    restored = request("read")
+    assert restored["notes"] == current["notes"] and restored["tasks"] == current["tasks"]
+    assert restored["version"] > modified["version"] and restored["max_auto"]["paused"]
+    print("Manual backup, changed data, restore, tasks and MAX pause verified", flush=True)
+
+
 def smoke(source, profile):
     attempts = []
 
@@ -108,7 +141,7 @@ def smoke(source, profile):
             window.run_js("window.macResult=null;window.pywebview.api.request(" + dto + ")"
                           ".then(value => window.macResult = JSON.stringify(value));true")
             result = json.loads(wait("window.macResult"))
-            assert not result.get("error")
+            assert not result.get("error"), (op, fields.get("format"), result.get("error"))
             return result
 
         wait("!!document.querySelector('main')")
@@ -139,7 +172,12 @@ def smoke(source, profile):
         assert window.run_js("document.querySelectorAll('path.gantt-link').length===1")
         assert not window.run_js("performance.getEntriesByType('resource').length")
         assert not state["max_auto"]["enabled"] and "mock_enabled" not in state["settings"]
+        window.run_js("window.dispatchEvent(new KeyboardEvent('keydown',"
+                      "{key:'k',code:'KeyK',metaKey:true,cancelable:true}));true")
+        wait("document.activeElement === document.querySelector('.search input')")
+        print("WKWebView Command-K keyboard event focused search", flush=True)
         max_preview(request, pid)
+        reports_and_recovery(request, profile)
         completed.append(pid)
 
     assert not profile.exists()
