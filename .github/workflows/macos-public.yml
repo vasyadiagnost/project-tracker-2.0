@@ -5,8 +5,8 @@ on:
       os:
         description: Standard Apple Silicon image
         type: choice
-        options: [macos-15, macos-26]
-        default: macos-15
+        options: [macos-15, macos-26, xcode-27]
+        default: xcode-27
 permissions:
   contents: read
 concurrency:
@@ -15,7 +15,7 @@ concurrency:
 jobs:
   apple-silicon:
     if: github.event.repository.private == false && github.ref == 'refs/heads/main'
-    runs-on: ${{ inputs.os == 'macos-26' && 'macos-26' || 'macos-15' }}
+    runs-on: ${{ inputs.os == 'xcode-27' && 'xcode-27' || inputs.os == 'macos-26' && 'macos-26' || 'macos-15' }}
     timeout-minutes: 30
     env:
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
@@ -38,6 +38,9 @@ jobs:
         run: |
           set -euo pipefail
           sw_vers
+          if [[ "${{ inputs.os == 'xcode-27' }}" == true ]]; then
+            [[ "$(sw_vers -productVersion)" == 27.* ]]
+          fi
           test "$(uname -m)" = arm64
           python -c 'import sys,platform; print(sys.version,platform.machine()); assert sys.version_info[:2] == (3,12) and platform.machine() == "arm64"'
           node -e "if(process.version !== 'v22.22.2') process.exit(1)"
@@ -98,4 +101,3 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
-
