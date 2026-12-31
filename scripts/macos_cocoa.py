@@ -86,7 +86,11 @@ def harden(raw):
         j = source.index(end, i)
         source = source[:i] + block + source[j:]
 
-    between("# This lines allow", "# Fallbacks,", "")
+    # The native application menu still needs the bundle name. Keep only the
+    # read, without mutating transport security or system appearance settings.
+    between("# This lines allow", "# Fallbacks,",
+            "bundle = AppKit.NSBundle.mainBundle()\n"
+            "info = bundle.localizedInfoDictionary() or bundle.infoDictionary() or {}\n\n")
     between("            body = json.loads(message.body())", "    class BrowserDelegate", MESSAGE)
     between("        # Display a JavaScript alert", "    class FileFilterChooser", DELEGATE)
     between("        self.webview = BrowserView.WebKitHost.alloc()", "        self.webview.pywebview_window", STORE)

@@ -48,7 +48,7 @@ def activate(source=None):
         from importlib.util import find_spec
         if (source is None or find_spec("tracker_cocoa").origin != str(source)
                 or sha256(source.read_bytes()).hexdigest() !=
-                "f02f7e762565425dfa88e6240639bb502e8a40f50131c3e28261bed3e40e47c3"):
+                "fc6f570d02044372296e6b0448ebcecb6098138910ca1264ac438256af62f392"):
             raise RuntimeError("Run the checked scripts/macos.py smoke command")
     import webview.platforms
     import webview.util

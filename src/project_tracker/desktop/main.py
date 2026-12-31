@@ -40,14 +40,16 @@ def main():
         launch(profile())
     except Exception as error:
         text = ("Не удалось открыть Project Tracker. Проверьте доступ к профилю и убедитесь, "
-                "что приложение не запущено. В Windows требуется WebView2 и обычный режим пользователя.")
+                "что приложение не запущено.")
+        if sys.platform == "win32":
+            text += " В Windows требуется WebView2 и обычный режим пользователя."
         if isinstance(error,RuntimeError):
             text = str(error)
         if sys.platform=="win32":
             import ctypes
             ctypes.windll.user32.MessageBoxW(None,text,"Project Tracker",16)
         else:
-            print(text,file=sys.stderr)
+            print(text, type(error).__name__, file=sys.stderr)
         raise SystemExit(1) from None
 
 
