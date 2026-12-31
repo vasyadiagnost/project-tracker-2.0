@@ -30,6 +30,8 @@ jobs:
         with:
           python-version: '3.12'
           architecture: arm64
+      - name: Check release tree for private files before installing dependencies
+        run: python -I -B scripts/macos_source_check.py
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.22.2'
