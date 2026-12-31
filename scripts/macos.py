@@ -23,6 +23,7 @@ PROXY_CODE = "d1539d95e1a713c068ca81d42e047b2c76568964cf277596d4e19efb22f476be"
 COCOA = "fc6f570d02044372296e6b0448ebcecb6098138910ca1264ac438256af62f392"
 PYOBJC_NOTICE = "0ca04b07928d4872b9d9bb22187ca0426dd8bfab08f26eada0999a71dc81aaff"
 MACHOLIB_NOTICE = "47082ab2bc0184123ec9f10fdf80c70723ee68f07d44382e17615c2a6ba70b09"
+PILLOW_NOTICE = "dda12a98c1979cf3d94df1cff45d27a4cb3f04a60c76f76902ac54cac03ec0ce"
 
 
 def require(condition, reason):
@@ -86,6 +87,16 @@ def proxy(work):
     pip("check")
 
 
+def pillow_notice():
+    # The arm64 wheel ships its own dependency notices, including XAU and XCB.
+    dist = metadata.distribution("pillow")
+    path = dist.locate_file(f"pillow-{dist.version}.dist-info/licenses/LICENSE")
+    text = path.read_text("utf-8")
+    require(sha256(text.encode("utf-8")).hexdigest() == PILLOW_NOTICE,
+            "Review changed Pillow macOS notices")
+    return text
+
+
 def prepare(work):
     from macos_cocoa import harden
     from project_tracker.desktop.max_session import SOURCE_SHA
@@ -120,6 +131,7 @@ def prepare(work):
                     credits.append(f"===== {item} =====\n{item.locate().read_text('utf-8-sig')}\n")
 
     require(len(credits) == 6, "Review MAX dependency notices")
+    credits.append("===== Pillow macOS arm64 =====\n" + pillow_notice())
     mac_command(SOURCE_SHA)
     checked_playwright()
     from build_max import extra_notices
@@ -189,7 +201,8 @@ def verify(app):
     for path in (ROOT / "THIRD_PARTY_NOTICES.md", *(ROOT / "docs/licenses").glob("*.txt"),
                  ROOT / "frontend/dist/app.js", ROOT / "frontend/dist/app.css"):
         require(digest(resources / path.relative_to(ROOT)) == digest(path), "Unexpected resource")
-    require((resources / "macOS-NOTICES.txt").is_file(), "Missing Mac notices")
+    require(pillow_notice() in (resources / "macOS-NOTICES.txt").read_text("utf-8"),
+            "Missing Pillow macOS notices")
     driver = resources / "playwright/driver"
     require({f.relative_to(driver).as_posix() for f in driver.rglob("*") if f.is_file()}
             == {"node", *DRIVER_DATA}, "Unexpected Playwright resources")
