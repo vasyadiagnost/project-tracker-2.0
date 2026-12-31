@@ -23,8 +23,10 @@ def snapshot(database):
         result = json.loads(row[0])
         assert result["processed"] == result["submitted"] == result["unknown"] == 0
         assert result["reasons"] == ["Автоотправка была выключена при запуске."]
-        for table in ("projects", "tasks", "notes"):
+        for table in ("projects", "tasks", "notes", "stages", "edges", "legacy", "plans", "forecasts", "outbox"):
             assert not db.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
+        contact, = db.execute("SELECT payload FROM contacts").fetchall()
+        assert json.loads(contact[0]) == dict(active=True, chat_id="", id="me", name="Я")
         assert not db.execute("SELECT 1 FROM meta WHERE key='max_auto/config'").fetchone()
         assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         return result["time"]
@@ -44,6 +46,11 @@ def check(executable, home, previous):
             stamp = snapshot(database)
             if stamp and stamp != previous:
                 # Written only after the first successful frontend read AND window load.
+                profile = database.parent.parent
+                assert not any(p.suffix in (".dpapi", ".sealed", ".ptbackup", ".session")
+                               or p.name in ("google-client.json", "storage_state.json", "Cookies")
+                               for p in profile.rglob("*"))
+                print("Fresh packaged profile contains no login, calendar credentials or backups")
                 print("Packaged WKWebView loaded, initial read, empty SQLite and MAX disabled", flush=True)
                 return stamp
             time.sleep(0.4)

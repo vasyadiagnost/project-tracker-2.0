@@ -161,7 +161,7 @@ export function YandexSettings({state}:{state:State}){
     busy==='connect'?'Подключение календаря…':busy==='disconnect'?'Отключение…':busy==='cancel'?'Отмена…':
     data?.unreadable?'Данные входа недоступны':connected?'Вход сохранён':choices?'Выберите один календарь в течение пяти минут':'Встречи и двусторонняя сверка сроков'
   return <section className="panel cal-yandex" id="yandex-settings" aria-label="Яндекс Календарь">
-    <div className="cal-google-intro">
+    <div className="cal-source-intro">
       <CalendarDays size={23} aria-hidden/>
       <div>
         <h2>Яндекс Календарь</h2>
@@ -170,8 +170,10 @@ export function YandexSettings({state}:{state:State}){
     </div>
     {error && <p role="alert">{error}</p>}
     {!data && error && <button className="btn" disabled={disabled} onClick={()=>run('status')}>Проверить настройки</button>}
-    {data && (!data.supported?<p>Для безопасного хранения доступа требуется Windows.</p>:data.unreadable?<div>
-      <p role="alert">Windows не удалось прочитать данные входа. Для повторного подключения удалите локальные данные входа. Встречи останутся в Яндексе.</p>
+    {data && (!data.supported?<p>На этом устройстве недоступно защищённое хранение данных входа.</p>:data.unreadable?<div>
+      <p role="alert">Не удалось прочитать данные входа. Проверьте доступ к системному хранилищу и повторите попытку.
+        При необходимости отключите календарь на этом устройстве и войдите заново. Встречи останутся в Яндексе.</p>
+      <button className="btn" disabled={disabled} onClick={()=>run('status')}>Проверить настройки</button>
       <button className="btn" disabled={disabled} onClick={()=>run('disconnect')}>Отключить на этом устройстве</button>
     </div>:connected?<div>
       <h3>{data.calendar}</h3>
@@ -210,7 +212,7 @@ export function YandexSettings({state}:{state:State}){
         {auto?<AutoScope/>:<p id="yandex-auto-scope">Ручной режим. Для отправки названия, срока и отметок связи
           или принятия новой даты нужно будет подтвердить каждое изменение в календаре.</p>}
       </div>
-      <div className="cal-google-row">
+      <div className="cal-source-row">
         <button className="btn" disabled={disabled} onClick={()=>run('cancel')}>Отмена</button>
         <button className="primary" disabled={disabled||!selected} onClick={()=>run('connect')}>Подключить календарь</button>
       </div>
@@ -236,7 +238,7 @@ export function YandexSettings({state}:{state:State}){
             }}/>
         </label>
       </div>
-      <p>После входа выберите календарь для синхронизации. Данные входа защищаются средствами Windows.</p>
+      <p>После входа выберите календарь для синхронизации. Данные входа защищает операционная система.</p>
       <button className="primary" disabled={disabled} onClick={()=>run('discover')}>Найти календари</button>
     </div>)}
   </section>

@@ -4,9 +4,8 @@ import logging
 from threading import RLock
 from project_tracker.application import inbox, view
 from project_tracker.infrastructure import db
-from project_tracker.infrastructure.google_calendar import GoogleCalendar
 from project_tracker.infrastructure.yandex_calendar import YandexCalendar
-from .files import ReportsFolder, choose_google_client
+from .files import ReportsFolder
 from .max_session import MaxSession, personal
 from .max_startup import MaxStartup
 from .calendar_sync import CalendarSync
@@ -19,7 +18,6 @@ FIELDS = {
     "max_inspect":{"id"},
     "max_auto_status":set(), "max_auto_preview":{"config"}, "max_auto_save":{"config","token","confirmed"},
     "max_auto_disable":set(), "max_auto_stop":set(), "max_auto_resolve":{"id","action","confirmed"},
-    "google_client":set(), "google":{"action","month"}, "google_push":{"month","id","token"},
     "max_session":{"action"}, "max_review":{"id"}, "max_submit":{"id","token","chat"},
     "report_folder":set(), "choose_report_folder":set(), "open_report_folder":set(),
     "read":set(), "max_pause":{"paused"}, "history":{"table","id"}, "baseline":{"project_id","id"},
@@ -40,7 +38,6 @@ class Bridge:
         self.clock = self.editor.clock
         root = self.store.path.parent.parent
         self.folders = ReportsFolder(root)
-        self.google = GoogleCalendar(root)
         self.yandex = YandexCalendar(root)
         self.max_session = MaxSession(root)
         self.max_auto = MaxStartup(self)
@@ -55,7 +52,6 @@ class Bridge:
         if thread and thread.is_alive():
             thread.join(timeout=3)
         self.calendar_sync.close()
-        self.google.close()
         self.yandex.close()
         with self.lock:
             self.closed = True
@@ -99,21 +95,15 @@ class Bridge:
                             self.calendar_sync.wake()
                         return self.calendar_sync.status(state)
                     zone, rows, _ = self.calendar_data()
-                elif dto["op"] != "google":
+                else:
                     result = self._dispatch(dto)
                     if dto["op"] in ("confirm", "yandex_push"):
                         self.calendar_sync.wake()
                     return result
-                else:
-                    if dto["action"] not in ("status", "connect", "sync", "disconnect"):
-                        raise ValueError("Неизвестная команда календаря.")
-                    zone, rows, _ = self.calendar_data()
             # Do not keep SQLite or the command lock open during discovery or calendar reads.
             if dto["op"] == "yandex_discover":
                 return self.yandex.discover(dto["login"], dto["password"])
-            if dto["op"] == "yandex":
-                return self.calendar_sync.status(self.yandex.request("sync", dto["month"], zone, rows))
-            return self.google.request(dto["action"], dto["month"], zone, rows)
+            return self.calendar_sync.status(self.yandex.request("sync", dto["month"], zone, rows))
         except ValueError as error:
             return {"error":str(error)[:1000]}
         except (TypeError, KeyError, RecursionError, OverflowError):
@@ -131,12 +121,6 @@ class Bridge:
         if op == "yandex_push":
             zone, rows, _ = self.calendar_data()
             return self.yandex.push(d["month"], zone, rows, d["id"], d["token"])
-        if op == "google_client":
-            raw = choose_google_client()
-            return {"configured": self.google.install_client(raw) if raw is not None else False}
-        if op == "google_push":
-            zone, rows, _ = self.calendar_data()
-            return self.google.request("push", d["month"], zone, rows, dict(id=d["id"],token=d["token"]))
         if op.startswith("max_auto_"):
             return self.max_auto.command(d)
         if op == "max_review":
@@ -211,7 +195,7 @@ class Bridge:
         if not isinstance(d["action"],dict):
             raise ValueError("Проверьте параметры команды")
         transfer = None
-        if d["action"].get("kind") in ("google_due", "yandex_due"):
+        if d["action"].get("kind") == "yandex_due":
             a = d["action"]
             if set(a) - {"title"} != {"kind","id","month","token","version"}:
                 raise ValueError("Неверные параметры переноса срока.")
@@ -219,12 +203,9 @@ class Bridge:
             job = next((t for t in data["tasks"] if t["id"] == a["id"] and t["active"]), None)
             if not job or a["version"] != data["version"]:
                 raise ValueError("Задача изменилась. Обновите календарь.")
-            provider = self.yandex if a["kind"] == "yandex_due" else self.google
-            due = provider.remote_due(a["month"], zone, rows, job["id"], a["token"])
+            due = self.yandex.remote_due(a["month"], zone, rows, job["id"], a["token"])
             patch = {"id": job["id"], "planned_due" if job.get("project_id") else "due_date": due}
-            transfer = dict(title=job["title"], before=job["finish"], after=due)
-            if provider is self.yandex:
-                transfer["source"] = "yandex"
+            transfer = dict(title=job["title"], before=job["finish"], after=due, source="yandex")
             d = dict(d, action=dict(kind="save", table="tasks", version=a["version"], data=patch))
         if op == "preview":
             result = self.editor.preview(d["action"])

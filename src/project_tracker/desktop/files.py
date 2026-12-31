@@ -5,14 +5,12 @@ import stat
 import sys
 
 
-def _dialog(folder, initial=None):
+def _dialog(initial=None):
     import webview
     if len(webview.windows) != 1:
         raise ValueError("Откройте диалог из окна приложения.")
     choices = webview.windows[0].create_file_dialog(
-        webview.FileDialog.FOLDER if folder else webview.FileDialog.OPEN,
-        directory=str(initial or ""), allow_multiple=False,
-        file_types=() if folder else ("Файл клиента Google (*.json)",))
+        webview.FileDialog.FOLDER, directory=str(initial or ""), allow_multiple=False)
     return Path(choices[0]) if choices else None
 
 
@@ -45,20 +43,6 @@ def _open(path):
         raise ValueError("Открытие папки недоступно в этой системе.")
 
 
-def choose_google_client():
-    path = _dialog(False)
-    if path is None:
-        return None
-    info = _local(path)
-    if (path.suffix.lower() != ".json" or not stat.S_ISREG(info.st_mode)
-            or info.st_nlink != 1 or info.st_size > 65536):
-        raise ValueError("Выберите JSON-файл клиента Google для компьютера.")
-    with path.open("rb") as src:
-        if not os.path.samestat(info, os.fstat(src.fileno())):
-            raise ValueError("Выбранный файл изменился.")
-        return src.read(65537)
-
-
 class ReportsFolder:
     def __init__(self, root):
         self.default = root / "exports"
@@ -66,7 +50,7 @@ class ReportsFolder:
         self.identity = None
 
     def choose(self):
-        path = _dialog(True, self.path if self.path.is_dir() else None)
+        path = _dialog(self.path if self.path.is_dir() else None)
         if path:
             info = _local(path)
             if not stat.S_ISDIR(info.st_mode):

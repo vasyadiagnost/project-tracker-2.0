@@ -11,7 +11,6 @@ import {History as HistoryDialog} from './History'
 import {Calendar} from './Calendar'
 import {Backups} from './Backups'
 import {MaxSender,MaxSettings} from './MaxSender'
-import {GoogleSettings} from './GoogleCalendar'
 import {YandexSettings} from './YandexCalendar'
 import {Trash} from './Trash'
 import {Trash2} from 'lucide-react'
@@ -75,7 +74,7 @@ function App(){
    if(form?.initial.maxSetup)return
    if(['approve','discard','recovery'].includes(action.kind))setRecovery(action.kind==='recovery')
    if(action.kind==='trash'){if(action.table==='projects')go('projects');return}
-   if(action.kind==='restore'||action.kind==='complete'||action.kind==='google_due'||action.kind==='yandex_due')return
+   if(action.kind==='restore'||action.kind==='complete'||action.kind==='yandex_due')return
    if(action.kind==='wizard'||(action.table==='projects'&&!action.data?.id))go('projects',result.id||data.id)
    else if(action.table==='contacts')go('contacts')
    else if(action.table==='notes')go('tasks','','notes')
@@ -156,7 +155,7 @@ function App(){
  {((page==='tasks'&&scope!=='trash'&&!scope.endsWith('notes'))||(!!project&&tab==='list'))&&<Registry key={pid+'-'+s.version} state={s} open={open} preview={preview} tasks={tasks} pid={pid} scope={scope} filter={filter}/>}
  {project&&tab==='board'&&<Kanban tasks={tasks} state={s} pid={pid} open={open} preview={preview}/>}
  {page==='calendar'&&<Calendar state={s} open={open} preview={preview}
-   configureGoogle={()=>settings('google')} configureYandex={()=>settings('yandex')}/>}
+   configureYandex={()=>settings('yandex')}/>}
  {page==='contacts'&&tab==='workload'&&<Workload state={s} open={open}/>}
   {page==='contacts'&&tab!=='workload'&&<section className="panel">{s.contacts.map(c=><button key={c.id} className="list-row" onClick={()=>open('contacts',c)}>
  <span className="avatar">{c.name[0]}</span><span className="grow"><b>{c.name}</b><small>{[c.position,c.organization].filter(Boolean).join(' · ')}</small></span><span>{c.active?'Активен':'В архиве'}</span><small>{c.chat_id?'MAX · указан':'MAX · не настроено'}</small><ChevronRight size={16}/></button>)}</section>}
@@ -169,18 +168,16 @@ function App(){
  <button className="link" onClick={()=>seen(e)}>{e.seen?'Вернуть в новые':'Прочитано'}</button></div>):<Empty title="Уведомлений пока нет"/>}</section>}
  {page==='reports'&&<Reports state={s}/>}
  {page==='settings'&&<div className="views service-tabs">
-  {[['list','Общие'],['max','MAX Sender'],['yandex','Яндекс Календарь'],['google','Google Календарь']].map(([key,label])=>
+  {[['list','Общие'],['max','MAX Sender'],['yandex','Яндекс Календарь']].map(([key,label])=>
     <button key={key} className={tab===key?'selected':''} aria-pressed={tab===key} onClick={()=>settings(key)}>{label}</button>)}
  </div>}
  {page==='settings'&&tab==='yandex'&&<YandexSettings state={s}/>}
- {page==='settings'&&tab==='google'&&<GoogleSettings state={s}/>}
  {page==='settings'&&tab==='max'&&<MaxSettings state={s} open={open} messages={()=>{go('inbox');tabTo('max')}}/>}
  {page==='settings'&&tab==='list'&&<section className="panel settings"><h2>Параметры профиля</h2><p>{s.profile}</p><p>Часовой пояс · {s.settings.zone||'Системный'}</p>
  <button className="btn" onClick={()=>open('settings',s.settings)}><Settings/>Изменить настройки</button>
  <hr/><h2>Аккаунты и сервисы</h2>
  <div className="actions"><button className="btn" onClick={()=>settings('max')}>Вход и чаты MAX</button>
- <button className="btn" onClick={()=>settings('yandex')}><CalendarDays/>Настроить Яндекс Календарь</button>
- <button className="btn" onClick={()=>settings('google')}><CalendarDays/>Настроить Google Календарь</button></div>
+ <button className="btn" onClick={()=>settings('yandex')}><CalendarDays/>Настроить Яндекс Календарь</button></div>
  <hr/>
  <h2>Фоновый пересчёт</h2><p>Последний срез · {s.diagnostics.last_date} · {new Date(s.diagnostics.last_success).toLocaleString('ru')}</p>
  <p>Следующая проверка · {s.diagnostics.next_check?new Date(s.diagnostics.next_check).toLocaleString('ru'):'—'}</p>

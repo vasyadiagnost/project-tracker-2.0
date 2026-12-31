@@ -192,10 +192,15 @@ def verify(app):
              "project_tracker.infrastructure.macos_max", "Security", "cryptography.hazmat.primitives.ciphers.aead",
              "playwright.sync_api", "playwright._impl._driver", "playwright._repo_version"} <= set(modules),
             "Missing MAX modules")
+    require({"project_tracker.infrastructure.yandex_calendar", "project_tracker.infrastructure.yandex_dav",
+             "project_tracker.infrastructure.macos_yandex", "project_tracker.desktop.calendar_sync"} <= set(modules)
+            and "project_tracker.infrastructure.google_calendar" not in modules,
+            "Unexpected calendar modules")
+    print("Yandex and macOS vault included, Google Calendar module absent")
     for path in app.rglob("*"):
         require(path.resolve(strict=True).is_relative_to(app), "External bundle link")
         name = path.as_posix().lower()
-        require(not name.endswith((".dll", ".jar", ".pfb", "polyfill.js", ".sqlite", ".ptbackup"))
+        require(not name.endswith((".dll", ".jar", ".pfb", "polyfill.js", ".sqlite", ".ptbackup", ".sqlite3", ".db", ".dpapi", ".sealed", ".pem", ".session"))
                 and "reportlab/fonts/" not in name, "Review bundled assets")
     resources = app / "Contents/Resources"
     for path in (ROOT / "THIRD_PARTY_NOTICES.md", *(ROOT / "docs/licenses").glob("*.txt"),
@@ -216,6 +221,7 @@ def verify(app):
                                "LANG": "en_US.UTF-8", "PYINSTALLER_RESET_ENVIRONMENT": "1"})
     require(probe.returncode == 0 and probe.stdout.strip() == b'{"status":"verified"}',
             "Isolated MAX helper failed offline verification")
+    print("Packaged CalDAV client verified system CA trust, hostname and certificate validation offline")
     print("MAX helper and private pipes verified. Signed Node SHA256", digest(node))
     print("Native arm64 executable SHA256", digest(exe))
 
@@ -264,7 +270,8 @@ assets += collect_data_files('tzdata')
 excluded = ['webview.platforms.' + item for item in
             ('android','cocoa','winforms','edgechromium','mshtml','qt','gtk','cef')]
 excluded += ['tkinter','pip','PyInstaller','pytest','PIL.ImageMath','PIL.ImageTk',
-             'PIL.ImageGrab','PIL.ImageShow','project_tracker.infrastructure.migration']
+             'PIL.ImageGrab','PIL.ImageShow','project_tracker.infrastructure.migration',
+             'project_tracker.infrastructure.google_calendar']
 a = Analysis([str(root / 'scripts/macos_runtime.py')], pathex=[str(work), str(root / 'src'),
              str(root / 'tests'), str(root / 'scripts')],
              datas=assets, hiddenimports=['tracker_cocoa', 'sqlalchemy.dialects.sqlite.pysqlite',

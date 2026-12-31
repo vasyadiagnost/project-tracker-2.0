@@ -72,6 +72,11 @@ def isolated_helper(args):
         # Offline packaging check. No profile, saved state or browser access.
         from project_tracker.infrastructure.macos_max import checked_playwright
         checked_playwright()
+        from project_tracker.infrastructure.yandex_dav import _tls
+        import ssl
+        tls = _tls()
+        if not (tls.check_hostname and tls.verify_mode == ssl.CERT_REQUIRED and tls.cert_store_stats()["x509_ca"]):
+            return 1
         from playwright.sync_api import sync_playwright
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
         import Security

@@ -10,9 +10,7 @@ export type State = {
  events:Row[], templates:Row[], custom_templates:{id:string,name:string,stages:{key:string,title:string,notes:string}[],tasks:{key:string,stage:string,title:string,duration:number|null,description:string,incoming:{pred:string,lag:number}[]}[]}[], diagnostics:Row, profile:string
 }
 export type Request = {op:'read'} | {op:'preview',action:Action} | {op:'confirm',action:Action,token:string}
- | {op:'google_client'|'report_folder'|'choose_report_folder'|'open_report_folder'}
- | {op:'google',action:'status'|'sync'|'connect'|'disconnect',month:string}
- | {op:'google_push',month:string,id:string,token:string}
+ | {op:'report_folder'|'choose_report_folder'|'open_report_folder'}
  | {op:'yandex',action:'status'|'sync'|'disconnect'|'enable_auto'|'disable_auto'|'wake',month:string}
  | {op:'yandex_discover',login:string,password:string}
  | {op:'yandex_connect'|'yandex_connect_auto',id:string,month:string}

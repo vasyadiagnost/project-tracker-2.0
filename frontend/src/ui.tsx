@@ -49,9 +49,9 @@ export function PreviewModal({state,data,close,confirm,busy}:{state:State,data:R
  }
  const changes:string[]=Object.keys(data.differences||{})
  const labels:Record<string,string>={baseline:'Зафиксировать новую версию первоначального плана',discard:'Закрыть антикризисный черновик без принятия',approve:'Принять антикризисный план как актуальный',recovery:'Сохранить только антикризисный черновик',undo:'Восстановить предыдущую версию плана и пересчитать прогноз',plan:'Изменить актуальный план',convert:'Создать отдельную задачу из заметки'}
- const source=data.transfer?.source==='yandex'?'Яндекса':'Google'
+ const transfer=data.transfer?.source==='yandex'?data.transfer:null
  const summary=data.impact?(data.action.kind==='trash'?'Переместить в корзину':'Восстановить из корзины')+' · '+data.impact.title:
- data.completed?'Выполнено · '+titleOfTask(data.action.data.id):data.transfer?'Перенести срок из '+source+' · '+data.transfer.title:labels[data.action?.kind]||data.summary
+ data.completed?'Выполнено · '+titleOfTask(data.action.data.id):transfer?'Перенести срок из Яндекса · '+transfer.title:labels[data.action?.kind]||data.summary
  function titleOfTask(id:string){return state.tasks.find(t=>t.id===id)?.title||''}
  const titles=new Map(state.tasks.map(t=>[t.id,t.title]))
  const title=(k:string)=>titles.get(k)||data.titles?.[k]||k
@@ -60,8 +60,8 @@ export function PreviewModal({state,data,close,confirm,busy}:{state:State,data:R
  <div className="row"><h2>Проверка изменений</h2><button className="icon" aria-label="Отменить" onClick={close}><X/></button></div>
  {data.error&&<div className="error" role="alert">{data.error}</div>}
  {summary&&<p>{summary}</p>}
- {data.transfer&&<div className="finish">{dt(data.transfer.before,true)}<ArrowRight size={16}/>{dt(data.transfer.after,true)}</div>}
- {data.transfer?.source==='yandex'&&state.tasks.find(t=>t.id===data.action.id)?.project_id&&
+ {transfer&&<div className="finish">{dt(transfer.before,true)}<ArrowRight size={16}/>{dt(transfer.after,true)}</div>}
+ {transfer&&state.tasks.find(t=>t.id===data.action.id)?.project_id&&
    <small>Изменится актуальный план проекта. Первоначальный план сохранится.</small>}
  {data.completed&&<b>Фактическое завершение · {dt(data.completed,true)}</b>}
  {data.started?.map((t:Row)=><div className="handover" key={t.id}>Перейдёт в работу · {t.title}<small>Фактический старт {dt(t.start,true)}</small></div>)}

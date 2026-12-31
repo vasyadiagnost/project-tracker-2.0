@@ -5,6 +5,7 @@ from functools import wraps
 from http.client import HTTPSConnection
 import re
 import ssl
+import sys
 from time import monotonic
 from urllib.parse import unquote
 from xml.etree import ElementTree as ET
@@ -252,6 +253,27 @@ def _events(calendar_path, rows, requested=None):
     return events
 
 
+def _tls():
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    if sys.platform == "darwin":
+        # The frozen Python build cannot rely on its build host's OpenSSL directory.
+        from pathlib import Path
+        import stat
+        pem = Path("/etc/ssl/cert.pem").resolve(strict=True)
+        for path in (pem, *pem.parents):
+            info = path.stat()
+            if info.st_uid != 0 or info.st_mode & 0o022:
+                raise PermissionError
+        if not stat.S_ISREG(pem.stat().st_mode):
+            raise PermissionError
+        context.load_verify_locations(cafile=str(pem))
+        if not context.cert_store_stats()["x509_ca"]:
+            raise ssl.SSLError
+    else:
+        context.load_default_certs()
+    return context
+
+
 class Dav:
     __slots__ = ("_auth",)
 
@@ -265,8 +287,7 @@ class Dav:
     def _request(self, method, path, body, headers):
         _require(method in ("PROPFIND", "REPORT", "PUT") and path == _path(path), _PATH)
         _require(len(body) <= _OBJECT, _SIZE)
-        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        tls.load_default_certs()
+        tls = _tls()
         connection = HTTPSConnection(_HOST, context=tls, timeout=10)
         try:
             connection.set_debuglevel(0)

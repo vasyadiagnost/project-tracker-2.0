@@ -324,7 +324,7 @@ def _title(event, fallback=""):
 
 
 def _expand(event, context, replaced, title):
-    from .google_calendar import _entries
+    from .calendar_common import _entries
 
     if "EXRULE" in event:
         raise ValueError

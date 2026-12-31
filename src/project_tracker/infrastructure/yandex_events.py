@@ -4,7 +4,7 @@ import hmac
 import re
 
 from .calendar_events import _property
-from .google_calendar import _sign
+from .calendar_common import _sign
 
 
 def resource(key, folder, row):

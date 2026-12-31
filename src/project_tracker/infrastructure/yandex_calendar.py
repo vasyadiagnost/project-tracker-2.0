@@ -15,11 +15,13 @@ from zoneinfo import ZoneInfo
 
 from . import yandex_events as events
 from .calendar_events import parse_events
-from .google_calendar import _bounds, _exists, _read, _sign
+from .calendar_common import _bounds, _exists, _read, _sign
 from .windows_vault import protect_user
 from .yandex_dav import Dav, DavAuthError, DavError
 
-_SUPPORTED = sys.platform == "win32"
+_MAC = sys.platform == "darwin"
+_SUPPORTED = _MAC or sys.platform == "win32"
+_SUFFIX = ".sealed" if _MAC else ".dpapi"
 _HELP = "https://id.yandex.ru/security/app-passwords"
 
 
@@ -39,6 +41,10 @@ def _operation(method):
                 self._denied = True
                 raise YandexError("Яндекс отклонил доступ. Проверьте логин и пароль приложения «Календарь». "
                                   "При сохранённом входе отключите его и подключитесь заново.") from None
+            except PermissionError:
+                if _MAC:
+                    raise YandexError("Проверьте доступ к профилю и Связке ключей macOS.") from None
+                raise YandexError("Проверьте доступ к папке профиля Windows.") from None
             except (DavError, YandexError):
                 raise
             except (ValueError, KeyError, TypeError, OverflowError, OSError, RecursionError, AttributeError):
@@ -62,7 +68,17 @@ def _state(month, account=None):
                 calendar=account["name"] if account else "", meetings=[], changes=[], updated=None, skipped=0)
 
 
+def _unseal(path):
+    if _MAC:
+        from .macos_yandex import read
+        return read(path)
+    return protect_user(_read(path), decrypt=True)
+
+
 def _install(path, value, *, replace=False, limit=65536):
+    if _MAC:
+        from .macos_yandex import install
+        return install(path, value, replace=replace, limit=limit)
     encrypted = protect_user(value, decrypt=False)
     if not encrypted or len(encrypted) > limit:
         raise YandexError("Windows не удалось защитить настройки Яндекса.")
@@ -97,15 +113,19 @@ class _Links:
     LIMIT = 4 * 1024 * 1024
 
     def __init__(self, root, key):
-        self.file = root / ("yandex-sync-" + _sign(key,"links") + ".dpapi")
+        self.file = root / ("yandex-sync-" + _sign(key,"links") + _SUFFIX)
         self.key = key
         self.data = {}
         if _exists(self.file):
-            info = self.file.lstat()
-            with self.file.open("rb") as f:
-                if not os.path.samestat(info, os.fstat(f.fileno())) or not 0 < info.st_size <= self.LIMIT:
-                    raise ValueError
-                self.data = json.loads(protect_user(f.read(self.LIMIT), decrypt=True))
+            if _MAC:
+                from .macos_yandex import read
+                self.data = json.loads(read(self.file, self.LIMIT))
+            else:
+                info = self.file.lstat()
+                with self.file.open("rb") as f:
+                    if not os.path.samestat(info, os.fstat(f.fileno())) or not 0 < info.st_size <= self.LIMIT:
+                        raise ValueError
+                    self.data = json.loads(protect_user(f.read(self.LIMIT), decrypt=True))
             if not isinstance(self.data, dict) or not all(
                     re.fullmatch("[0-9a-f]{64}", k) and re.fullmatch("[0-9a-f]{64}|pending", v)
                     for k, v in self.data.items()):
@@ -150,18 +170,24 @@ class YandexCalendar:
     def _files(self):
         if (not _SUPPORTED or not self.root.is_absolute() or ".." in self.root.parts
                 or self.root.anchor.startswith(("//", "\\\\"))):
-            raise YandexError("Для подключения нужен локальный профиль Windows.")
+            raise YandexError("Для подключения нужен локальный профиль Project Tracker.")
         for path in (*reversed(self.root.parents), self.root):
             info = path.lstat()
             if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
-                raise YandexError("Проверьте папку профиля Windows.")
-        return self.root / "yandex-calendar.dpapi", self.root / "yandex-link.dpapi"
+                raise YandexError("Проверьте папку профиля Project Tracker.")
+        return self.root / ("yandex-calendar" + _SUFFIX), self.root / ("yandex-link" + _SUFFIX)
 
     @staticmethod
     def help():
         if not _SUPPORTED:
             raise YandexError("Откройте раздел «Пароли приложений» в Яндекс ID.")
-        os.startfile(_HELP)
+        if _MAC:
+            from AppKit import NSWorkspace
+            from Foundation import NSURL
+            if not NSWorkspace.sharedWorkspace().openURL_(NSURL.URLWithString_(_HELP)):
+                raise YandexError("Откройте раздел «Пароли приложений» в Яндекс ID.")
+        else:
+            os.startfile(_HELP)
         return dict(opened=True)
 
     @_operation
@@ -212,13 +238,13 @@ class YandexCalendar:
 
     @staticmethod
     def _key(link, account):
-        secret = protect_user(_read(link), decrypt=True)
+        secret = _unseal(link)
         if len(secret) != 32:
             raise YandexError("Не удалось проверить ключ связи календаря.")
         return _sign(secret, "yandex", account["path"]).encode("ascii")
 
     def _load(self, file):
-        account = json.loads(protect_user(_read(file), decrypt=True))
+        account = json.loads(_unseal(file))
         if (account.get("v") != 1 or not isinstance(account["name"], str)
                 or not isinstance(account["path"],str) or not account["path"].endswith("/")):
             raise YandexError("Проверьте настройки Яндекс Календаря.")
@@ -245,7 +271,10 @@ class YandexCalendar:
         file, _ = self._files()
         if action == "disconnect":
             self._clear()
-            if _exists(file):
+            if _MAC:
+                from .macos_yandex import disconnect
+                disconnect(file)
+            elif _exists(file):
                 file.unlink()
             self._denied = False
             self._session = secrets.token_bytes(32)

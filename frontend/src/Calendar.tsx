@@ -1,7 +1,7 @@
 import {useMemo, useState} from 'react'
 import {Bell, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Diamond, Flag, List, ListChecks, X} from 'lucide-react'
 import {dateText, type Open, type Preview, type State} from './types'
-import {CalendarSource, type Meeting} from './GoogleCalendar'
+import {YandexSource, type Meeting} from './YandexSource'
 import './calendar.css'
 
 const kinds = {
@@ -9,13 +9,13 @@ const kinds = {
   control:{icon:Flag,label:'Контрольная дата',caption:'Контроль'},
   milestone:{icon:Diamond,label:'Веха',caption:'Вехи'},
   reminder:{icon:Bell,label:'Напоминание',caption:'Напоминания'},
-  meeting:{icon:CalendarClock,label:'Встреча',caption:'Встречи Google'},
   yandex:{icon:CalendarClock,label:'Встреча',caption:'Встречи Яндекса'},
 }
 type Kind = keyof typeof kinds
-type Entry = State['calendar'][number] | (Meeting & {provider:'google'|'yandex'})
+type Entry = State['calendar'][number] | Meeting
 type Remote = {month:string,entries:Meeting[]}
 const all = Object.keys(kinds) as Kind[]
+const rank = (entry:Entry)=>all.indexOf(entry.kind==='meeting'?'yandex':entry.kind)
 const weekdays = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']
 const monthFormat = new Intl.DateTimeFormat('ru',{month:'long',year:'numeric',timeZone:'UTC'})
 const dateFormat = new Intl.DateTimeFormat('ru',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})
@@ -35,11 +35,10 @@ function monthDays(month:string){
   })
 }
 
-export function Calendar({state,open,preview,configureGoogle,configureYandex}:{
-  state:State,open:Open,preview:Preview,configureGoogle:()=>void,configureYandex:()=>void
+export function Calendar({state,open,preview,configureYandex}:{
+  state:State,open:Open,preview:Preview,configureYandex:()=>void
 }){
   const [offsetMonth,setMonth] = useState<string|null>(null)
-  const [google,setGoogle] = useState<Remote>({month:'',entries:[]})
   const [yandex,setYandex] = useState<Remote>({month:'',entries:[]})
   const [list,setList] = useState(false)
   const [focus,setFocus] = useState('')
@@ -52,7 +51,7 @@ export function Calendar({state,open,preview,configureGoogle,configureYandex}:{
   const contacts = useMemo(()=>new Map(state.contacts.map(c=>[c.id,c.name])),[state.contacts])
   const {byDate,counts} = useMemo(()=>{
     const byDate = new Map<string,Entry[]>()
-    const counts = {due:0,control:0,milestone:0,reminder:0,meeting:0,yandex:0}
+    const counts = {due:0,control:0,milestone:0,reminder:0,yandex:0}
     const visible = new Set(days)
     for(const entry of state.calendar){
       if(!visible.has(entry.date))continue
@@ -63,19 +62,18 @@ export function Calendar({state,open,preview,configureGoogle,configureYandex}:{
       if(!byDate.has(entry.date)) byDate.set(entry.date,[])
       byDate.get(entry.date)!.push(entry)
     }
-    for(const [provider,remote,filter] of [['google',google,'meeting'],['yandex',yandex,'yandex']] as const){
-      if(remote.month!==month)continue
-      counts[filter]=remote.entries.length
-      if(!off.has(filter)) for(const item of remote.entries){
+    if(yandex.month===month){
+      counts.yandex=yandex.entries.length
+      if(!off.has('yandex')) for(const item of yandex.entries){
         if(!byDate.has(item.date))byDate.set(item.date,[])
-        byDate.get(item.date)!.push({...item,provider})
+        byDate.get(item.date)!.push(item)
       }
     }
     for(const entries of byDate.values()){
-      entries.sort((a,b)=>(a.time??'').localeCompare(b.time??'')||all.indexOf(a.kind)-all.indexOf(b.kind))
+      entries.sort((a,b)=>(a.time??'').localeCompare(b.time??'')||rank(a)-rank(b))
     }
     return {byDate,counts}
-  },[days,month,tasks,scope,off,state.calendar,google,yandex])
+  },[days,month,tasks,scope,off,state.calendar,yandex])
   const agenda = days.filter(d=>d.startsWith(month)&&byDate.has(d)&&(!focus||d===focus))
   function navigate(delta:number){
     const date = stamp(month+'-01')
@@ -96,11 +94,11 @@ export function Calendar({state,open,preview,configureGoogle,configureYandex}:{
   function event(entry:Entry,i:number){
     if(entry.kind==='meeting'){
       const time = entry.all_day?'Весь день':[entry.time,entry.until].filter(Boolean).join('–')
-      const source = entry.provider==='google'?'Google Календарь':'Яндекс Календарь'
+      const source = 'Яндекс Календарь'
       const label = [source,dateText(entry.date,true),time,entry.title].join(' · ')
-      return <div key={i} className="cal-event" data-kind="meeting" data-provider={entry.provider}
+      return <div key={i} className="cal-event" data-kind="meeting" data-provider="yandex"
         data-date={entry.date} role="group" aria-label={label} title={label}>
-        <span className="cal-provider-tag" aria-hidden>{entry.provider==='google'?'G':'Я'}</span>
+        <span className="cal-provider-tag" aria-hidden>Я</span>
         {list && <span className="cal-kind">Встреча</span>}
         {(list||!entry.all_day) && <time>{list?time:entry.time}</time>}
         <span className="cal-caption"><b>{entry.title}</b>{list&&<small>{source}</small>}</span>
@@ -123,10 +121,8 @@ export function Calendar({state,open,preview,configureGoogle,configureYandex}:{
   }
   return <section className="calendar panel" aria-label="Календарь задач">
     <div className="cal-sources">
-      <CalendarSource service="yandex" month={month} zone={state.settings.zone||''} version={state.version}
+      <YandexSource month={month} zone={state.settings.zone||''} version={state.version}
         preview={preview} show={setYandex} configure={configureYandex}/>
-      <CalendarSource service="google" month={month} zone={state.settings.zone||''} version={state.version}
-        preview={preview} show={setGoogle} configure={configureGoogle}/>
     </div>
     <div className="cal-header">
       <div className="cal-month">
@@ -146,7 +142,7 @@ export function Calendar({state,open,preview,configureGoogle,configureYandex}:{
       </div>
     </div>
     <div className="cal-filters" role="group" aria-label="Типы событий">
-      {all.filter(kind=>(kind!=='meeting'&&kind!=='yandex')||counts[kind]>0).map(kind=>{
+      {all.filter(kind=>kind!=='yandex'||counts[kind]>0).map(kind=>{
         const {icon:Icon,caption} = kinds[kind]
         return <button key={kind} aria-pressed={!off.has(kind)} data-kind={kind} onClick={()=>flip(kind)}>
           <Icon size={15}/>{caption}<b>{counts[kind]}</b>
