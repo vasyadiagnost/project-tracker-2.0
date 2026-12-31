@@ -1,0 +1,11 @@
+.venv/
+.tools/
+dist/
+node_modules/
+__pycache__/
+*.sqlite*
+*.dpapi
+*.sealed
+.env*
+*.ptbackup
+.DS_Store

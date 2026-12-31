@@ -1,0 +1,155 @@
+"""macOS source smoke. Only called in a fresh workspace by scripts/macos.py."""
+from contextlib import closing
+from datetime import datetime, UTC
+import json
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import time
+
+
+def keychain(profile):
+    """Explicit, independent Keychain check. No browser, sockets or MAX account."""
+    from project_tracker.infrastructure.macos_vault import MaxVault
+    profile.mkdir(mode=0o700)
+    vault = MaxVault(profile)
+    # A randomized temporary directory owns its own Keychain account. Refuse to
+    # delete or replace anything if a record already exists under that account.
+    if vault.exists() or vault._keys.read() is not None:
+        raise RuntimeError("Expected a fresh synthetic account")
+    fixture = dict(cookies=[], origins=[dict(origin="https://web.max.ru",
+                   localStorage=[dict(name="offline-check", value="only-in-memory-" + "x" * 65000)])])
+    try:
+        vault.save(fixture)
+        assert vault.load() == fixture and b"only-in-memory" not in vault.file.read_bytes()
+        code = """
+import sys
+sys.path.insert(0,sys.argv[1])
+from project_tracker.infrastructure.macos_vault import MaxVault
+record = MaxVault(sys.argv[2], interactive=False).load()
+assert len(record['origins'][0]['localStorage'][0]['value']) > 65000
+"""
+        source = Path(__file__).resolve().parents[1] / "src"
+        subprocess.run([sys.executable, "-I", "-B", "-c", code, source, profile],
+                       check=True, timeout=25, stdin=subprocess.DEVNULL)
+        original = vault.file.read_bytes()
+        vault.save(fixture)
+        assert original != vault.file.read_bytes()
+        vault.file.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
+        try:
+            vault.load()
+        except ValueError:
+            pass
+        else:
+            raise RuntimeError("Altered state accepted")
+    finally:
+        vault.forget()
+    assert not vault.exists() and vault._keys.read() is None
+    print("Synthetic Keychain save, fresh non-interactive process, authenticated state, removal")
+
+
+def max_preview(request, project):
+    """Check the same deadline preview as the settings page, without a login or consent."""
+    from project_tracker.desktop.max_startup import DEFAULT
+
+    def save(table, **data):
+        action = dict(kind="save", table=table, version=request("read")["version"], data=data)
+        draft = request("preview", action=action)
+        return request("confirm", action=action, token=draft["token"])["id"]
+
+    save("settings", zone="UTC", daily_overdue=True, backup_enabled=False)
+    contact = save("contacts", name="Тест", chat_id="0", confirmed=True, notify=True,
+                   notify_types=["due", "overdue"])
+    save("projects", id=project, notify=True)
+    task = next(t for t in request("read")["tasks"] if t["title"] == "Сверка")
+    save("tasks", id=task["id"], dri=contact, notify=True)
+    config = dict(DEFAULT, recipients=[contact], reminders=True, today=True, overdue=True)
+    status = request("max_auto_status")
+    assert not (status["work"] or status["saved"] or status["consent"] or status["running"])
+    preview = request("max_auto_preview", config=config)
+    assert not preview["allowed"]
+    part, = preview["parts"]
+    assert part["chat"] == "0" and part["text"].count("Сверка") == 1
+    assert "Срок сегодня" in part["text"] and not request("max_auto_status")["history"]
+
+
+def smoke(source, profile):
+    attempts = []
+
+    def offline(event, args):
+        if event.startswith("socket."):
+            attempts.append(event)
+            raise PermissionError("Unexpected socket access")
+
+    sys.addaudithook(offline)
+    from macos_runtime import activate
+    activate(source)
+    import webview
+    from project_tracker.desktop.main import launch
+    from project_tracker.domain.calendar import FixedClock
+
+    completed = []
+    title = "Проект «Проверка»"
+    clock = FixedClock(datetime(2026, 12, 30, 9, tzinfo=UTC))
+
+    def test(window):
+        def wait(expression):
+            end = time.monotonic() + 12
+            while time.monotonic() < end:
+                answer = window.run_js(expression)
+                if answer:
+                    return answer
+                time.sleep(0.1)
+            raise TimeoutError("WKWebView did not respond to the expected local operation")
+
+        def request(op, **fields):
+            dto = json.dumps(dict(op=op, **fields))
+            window.run_js("window.macResult=null;window.pywebview.api.request(" + dto + ")"
+                          ".then(value => window.macResult = JSON.stringify(value));true")
+            result = json.loads(wait("window.macResult"))
+            assert not result.get("error")
+            return result
+
+        wait("!!document.querySelector('main')")
+        assert window.run_js("location.href") == "about:blank"
+        assert window.run_js("Object.keys(window.pywebview.api).join()") == "request"
+        assert window.run_js("document.querySelector('meta[http-equiv]').content.includes(\"connect-src 'none'\")")
+        state = request("read")
+        assert Path(state["profile"]).resolve() == profile and state["version"] == 0
+        action = dict(kind="wizard", version=0, baseline=True, project={"title": title, "zone": "UTC"},
+                      stages=[dict(key="1", title="Подготовка")],
+                      tasks=[dict(key="a", stage="1", title="Сверка", anchor="2026-12-30",
+                                  duration=1, incoming=[]),
+                             dict(key="b", stage="1", title="Проверка", anchor="2026-12-31",
+                                  duration=1, incoming=[dict(pred="a", lag=0)])])
+        preview = request("preview", action=action)
+        assert not request("read")["projects"]
+        pid = request("confirm", action=action, token=preview["token"])["id"]
+        state = request("read")
+        assert state["projects"][0]["title"] == title and len(state["tasks"]) == 2
+        assert state["plans"][pid]["current"]["finish"] == "2026-12-31"
+        window.run_js("window.dispatchEvent(new Event('trackerchange')); true")
+        wait("!!document.querySelector('.project-line')")
+        window.run_js("document.querySelector('.project-line').click();true")
+        wait("!!document.querySelector('.views')")
+        window.run_js("[...document.querySelectorAll('.views button')]"
+                      ".find(e => e.textContent.trim() === 'Гант').click();true")
+        wait("document.querySelectorAll('.gantt-bar').length===2")
+        assert window.run_js("document.querySelectorAll('path.gantt-link').length===1")
+        assert not window.run_js("performance.getEntriesByType('resource').length")
+        assert not state["max_auto"]["enabled"] and "mock_enabled" not in state["settings"]
+        max_preview(request, pid)
+        completed.append(pid)
+
+    assert not profile.exists()
+    launch(profile, test=test, clock=clock)
+    assert webview.guilib.renderer == "wkwebview" and len(completed) == 1
+    assert not attempts, attempts
+    uri = (profile / "data/tracker.sqlite").as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+        assert db.execute("SELECT id FROM projects").fetchall() == [(completed[0],)]
+        assert db.execute("SELECT count(*) FROM tasks").fetchone()[0] == 2
+    print("Source WKWebView local bridge, CSP, Cyrillic profile, Gantt, MAX preview, persistence, no Python sockets")

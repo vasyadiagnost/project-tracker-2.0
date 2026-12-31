@@ -1,0 +1,149 @@
+.max-startup {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:14px;
+  margin-top:16px;
+  padding:22px;
+  scroll-margin-top:78px;
+  container-type:inline-size;
+}
+.max-startup,.ma-dialog {
+  color:var(--ink);
+  line-height:1.55;
+  overflow-wrap:anywhere;
+  font-size:14px;
+}
+.max-startup :is(h2,h3),.ma-bottom>span {
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+.max-startup svg { flex:none; }
+.max-startup h3 { font-size:15px; }
+.max-startup :is(.notice,.error) { margin:0; }
+.max-startup small { font-size:13px; }
+.max-startup :is(.btn,.primary,.link) { white-space:normal; max-width:100%; }
+.max-startup :is(input[type=checkbox],input[type=radio]) {
+  flex:none;
+  margin-top:3px;
+  cursor:pointer;
+}
+.max-startup :is(input,button):disabled { cursor:not-allowed; }
+.max-startup :is(.ma-split,.ma-entry,.ma-contact) {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.max-startup :is(.ma-split,.ma-contact)>* { min-width:0; max-width:100%; }
+.max-startup :is(.ma-counts,.ma-days) { display:flex; flex-wrap:wrap; gap:7px; }
+.ma-journal { padding:15px 16px; background:var(--bg); border-radius:11px; }
+.ma-journal h3 { margin-bottom:9px; }
+.ma-counts { color:var(--muted); font-size:13px; align-items:center; }
+.ma-counts time { margin-right:12px; }
+.ma-counts span { padding:4px 9px; border:1px solid var(--line); background:var(--card); border-radius:6px; }
+.ma-counts b { color:var(--ink); margin-left:3px; }
+.ma-journal ul,.ma-dialog ul { list-style:disc; padding-left:20px; font-size:13px; margin-top:6px; }
+.ma-journal ul { max-height:26vh; overflow:auto; }
+.ma-entry { padding-block:9px; border-top:1px solid var(--line); }
+.ma-entry>div { flex:1 1 270px; min-width:0; }
+.ma-entry p,.ma-history p,.ma-open p { font-size:13px; margin-top:4px; }
+.ma-open { background:var(--card); border:1px solid var(--line); padding:12px 14px; border-radius:9px; margin-top:10px; }
+.ma-open>strong { color:var(--danger); }
+.ma-open>p,.ma-history>p { margin-bottom:9px; }
+.ma-history { margin-top:10px; }
+.ma-history[open],.ma-open { max-height:36vh; overflow:auto; }
+.ma-history summary,.ma-help summary { color:var(--accent); font-weight:550; cursor:pointer; padding:3px 0; width:fit-content; }
+.ma-help p { margin-top:6px; font-size:13px; max-width:90ch; }
+.ma-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.ma-options fieldset,.ma-dialog fieldset {
+  min-width:0;
+  padding:10px 16px 14px;
+  border:1px solid var(--line);
+  border-radius:10px;
+}
+.ma-options legend,.ma-dialog legend { color:var(--muted); font-size:13px; padding:0 6px; font-weight:550; }
+.ma-option,.ma-agree,.ma-contact label {
+  display:flex;
+  align-items:flex-start;
+  gap:9px;
+  cursor:pointer;
+  font-weight:550;
+  min-width:0;
+}
+.ma-option { padding-block:5px; }
+.ma-option.ma-sub { font-weight:400; margin-left:25px; }
+.ma-options small { margin:1px 0 7px 25px; }
+.ma-days { margin:12px 0 5px 25px; }
+.ma-days button {
+  display:inline-grid;
+  place-items:center;
+  min-width:34px;
+  height:32px;
+  padding:3px 7px;
+  border-radius:8px;
+  background:var(--bg);
+  border:1px solid var(--line);
+  color:var(--muted);
+}
+.ma-days [aria-pressed=true] { background:var(--soft); border-color:var(--accent); color:var(--accent); font-weight:650; }
+.ma-audience { max-height:320px; overflow:auto; border:1px solid var(--line); border-radius:10px; }
+.ma-contact { padding:10px 14px; }
+.ma-contact+.ma-contact { border-top:1px solid var(--line); }
+.ma-contact label { flex:1 1 235px; }
+.ma-contact :is(label,small)>span { min-width:0; }
+.ma-contact:has(input:checked) { background:var(--soft); }
+.ma-contact small { font-weight:400; }
+.ma-contact .ma-chat { color:var(--muted); font-weight:400; margin-left:10px; font-size:13px; }
+.ma-audience>p { padding:12px 14px; }
+.ma-bottom { border-top:1px solid var(--line); padding-top:14px; font-size:13px; color:var(--muted); }
+.ma-bottom svg:first-child { flex:none; }
+.ma-dialog { display:flex; flex-direction:column; max-height:88vh; overflow:hidden; }
+.ma-dialog header,.ma-dialog footer { flex:none; padding:14px 22px; background:var(--card); }
+.ma-dialog header { display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); }
+.ma-dialog footer { display:grid; gap:12px; border-top:1px solid var(--line); overflow:auto; max-height:43vh; }
+.ma-dialog footer .actions { justify-content:flex-end; }
+.ma-dialog .ma-content { padding:18px 22px; overflow:auto; overscroll-behavior:contain; min-height:0; }
+.ma-dialog .ma-content>*+* { margin-top:12px; }
+.ma-dialog :is(.notice,.error) { margin-inline:0; }
+.ma-dialog .ma-config,.ma-ok { white-space:pre-line; background:var(--soft); color:var(--accent); border-radius:9px; padding:11px 14px; }
+.ma-dialog .ma-agree { font-size:13px; }
+.ma-dialog .ma-group { padding-top:14px; border-top:1px solid var(--line); }
+.ma-dialog .ma-overdue { border-left:3px solid var(--danger); margin:10px 0; padding-left:12px; }
+.ma-dialog .ma-overdue strong { color:var(--danger); }
+.ma-dialog .ma-group small { margin:10px 0 5px; }
+.ma-dialog .ma-group pre {
+  padding:14px;
+  background:var(--bg);
+  color:var(--ink);
+  font:inherit;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  border-radius:9px;
+}
+.ma-dialog .ma-skipped { color:var(--muted); }
+.ma-progress {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  padding:10px 16px;
+  color:var(--accent);
+  background:var(--soft);
+  border-radius:9px;
+  margin-bottom:16px;
+}
+.ma-link { text-align:left; overflow-wrap:anywhere; }
+.ma-link div { min-width:0; }
+.ma-link small { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+.ma-link:hover small { color:#76eed7; }
+.ma-link svg { flex:none; }
+@container (max-width:740px) {
+  .ma-options { grid-template-columns:minmax(0,1fr); }
+  .ma-days { margin-left:0; }
+  .ma-contact { padding:9px 10px; gap:6px; }
+}
+@media(max-height:630px) {
+  .ma-dialog header,.ma-dialog footer,.ma-dialog .ma-content { padding:8px 14px; }
+}

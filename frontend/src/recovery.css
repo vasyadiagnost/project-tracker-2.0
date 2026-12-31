@@ -1,0 +1,88 @@
+.rc-panel,.rc-form {
+  --scenario: #6751ab;
+  --scenario-soft: #f0edfc;
+}
+.shell[data-theme=dark] :is(.rc-panel,.rc-form) {
+  --scenario: #cabaff;
+  --scenario-soft: #352f51;
+}
+.rc-panel {
+  margin: 12px 0;
+  padding: 11px 15px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.rc-panel.rc-active { border-color: var(--scenario); }
+.rc-panel .rc-bar,.rc-panel .rc-label,.rc-panel .rc-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rc-panel .rc-bar { flex-wrap: wrap; }
+.rc-panel .rc-label { margin-right: auto; }
+.rc-panel .rc-label svg { color: var(--scenario); flex: none; }
+.rc-panel .rc-label small { margin-top: 2px; }
+.rc-panel .rc-switch {
+  padding: 3px;
+  gap: 3px;
+  border-radius: 9px;
+  background: var(--bg);
+}
+.rc-panel .rc-switch button {
+  padding: 5px 10px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.rc-panel .rc-switch button[aria-pressed=true] {
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: 0 1px 3px #142b3822;
+}
+.rc-panel .rc-switch button:last-child[aria-pressed=true],.rc-form .ed-icon {
+  color: var(--scenario);
+  background: var(--scenario-soft);
+}
+.rc-panel .actions { gap: 6px; }
+.rc-panel :is(.btn,.primary) { padding: 6px 10px; min-height: 34px; }
+.rc-panel .rc-comparison {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding: 10px 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+.rc-panel .rc-comparison dt,.rc-panel .rc-hint { color: var(--muted); font-size: 12px; }
+.rc-panel .rc-comparison dd { font-weight: 600; }
+.rc-panel .rc-focus { padding: 5px 10px; background: var(--scenario-soft); border-radius: 7px; }
+.rc-panel .rc-focus :is(dt,dd) { color: var(--scenario); }
+.rc-panel .rc-delta dd {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  font-weight: 400;
+  font-size: 12px;
+}
+.rc-panel .rc-calendar {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding: 10px 0;
+  width: 100%;
+  max-height: 45vh;
+  display: block;
+  overflow: auto;
+}
+.rc-panel .rc-calendar .actions { margin-top: 12px; justify-content: flex-end; }
+.rc-panel .rc-calendar legend,.rc-form .rc-links legend { margin-bottom: 8px; }
+.rc-form .rc-links { margin: 22px 0 0; min-width: 0; }
+.rc-form .ed-plan { background: var(--scenario-soft); }
+.rc-form .ed-plan span { font-size: 13px; }
+@media(max-width: 720px) {
+  .rc-panel .rc-bar { align-items: flex-start; }
+  .rc-panel .rc-switch,.rc-panel .actions { flex-wrap: wrap; }
+}

@@ -1,0 +1,88 @@
+name: Project Tracker macOS
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: macos-arm64
+  cancel-in-progress: false
+jobs:
+  apple-silicon:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PIP_NO_CACHE_DIR: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          architecture: arm64
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22.2'
+          package-manager-cache: false
+      - name: Verify native environment
+        run: |
+          set -euo pipefail
+          sw_vers
+          test "$(uname -m)" = arm64
+          python -c 'import sys,platform; print(sys.version,platform.machine()); assert sys.version_info[:2] == (3,12) and platform.machine() == "arm64"'
+          node -e "if(process.version !== 'v22.22.2') process.exit(1)"
+      - name: Build and test frontend
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          npm run build
+      - name: Install and verify locked packages
+        run: |
+          set -euo pipefail
+          python -I -B -m venv .venv
+          py=.venv/bin/python
+          "$py" -I -B -m pip --isolated install --no-cache-dir --only-binary=:all: --no-deps --require-hashes -r requirements-bootstrap.lock
+          "$py" -I -B -m pip --isolated install --no-cache-dir --only-binary=:all: --no-deps --require-hashes -r requirements-macos.lock
+          mkdir -p .tools
+          curl -fsS --retry 2 --proto '=https' -o .tools/proxy_tools-0.1.0.tar.gz https://files.pythonhosted.org/packages/f2/cf/77d3e19b7fabd03895caca7857ef51e4c409e0ca6b37ee6e9f7daa50b642/proxy_tools-0.1.0.tar.gz
+          "$py" -I -B scripts/macos.py proxy
+          rm .tools/proxy_tools-0.1.0.tar.gz
+          "$py" -I -B scripts/macos.py check
+      - name: Build native app and verify DMG
+        id: build
+        run: |
+          set -euo pipefail
+          .venv/bin/python -I -B scripts/macos.py build
+          .venv/bin/python -I -B scripts/macos.py verify
+      - name: Offline WKWebView and database smoke
+        if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') }}
+        timeout-minutes: 4
+        run: .venv/bin/python -I -B scripts/macos.py smoke
+      - name: Verify synthetic Keychain round-trip
+        if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') }}
+        timeout-minutes: 3
+        run: .venv/bin/python -I -B scripts/macos.py keychain
+      - name: Preserve app modes, symlinks and checksums
+        working-directory: dist/macos-arm64
+        run: |
+          set -euo pipefail
+          ditto -c -k --keepParent ProjectTracker.app ProjectTracker.app.zip
+          ditto -x -k ProjectTracker.app.zip "$RUNNER_TEMP/reopened"
+          codesign --verify --strict --deep "$RUNNER_TEMP/reopened/ProjectTracker.app"
+          shasum -a 256 ProjectTracker.app.zip ProjectTracker.dmg | tee SHA256SUMS.txt
+      - name: Upload verified package only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ProjectTracker-macOS-arm64
+          path: |
+            dist/macos-arm64/ProjectTracker.app.zip
+            dist/macos-arm64/ProjectTracker.dmg
+            dist/macos-arm64/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
