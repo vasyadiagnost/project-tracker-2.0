@@ -1,19 +1,26 @@
 name: Project Tracker macOS
 on:
   workflow_dispatch:
+    inputs:
+      os:
+        description: Standard Apple Silicon image
+        type: choice
+        options: [macos-15, macos-26]
+        default: macos-15
 permissions:
   contents: read
 concurrency:
-  group: macos-arm64
+  group: macos-arm64-${{ inputs.os }}
   cancel-in-progress: false
 jobs:
   apple-silicon:
     if: github.event.repository.private == false && github.ref == 'refs/heads/main'
-    runs-on: macos-15
+    runs-on: ${{ inputs.os == 'macos-26' && 'macos-26' || 'macos-15' }}
     timeout-minutes: 30
     env:
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
       PIP_NO_CACHE_DIR: '1'
+      PYINSTALLER_STRICT_BUNDLE_CODESIGN_ERROR: '1'
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,6 +66,11 @@ jobs:
           set -euo pipefail
           .venv/bin/python -I -B scripts/macos.py build
           .venv/bin/python -I -B scripts/macos.py verify
+      - name: Launch packaged application twice
+        timeout-minutes: 4
+        env:
+          PT_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: .venv/bin/python -I -B scripts/macos_launch_check.py
       - name: Offline WKWebView and database smoke
         if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') }}
         timeout-minutes: 4
@@ -86,3 +98,4 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
+
