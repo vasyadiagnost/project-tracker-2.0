@@ -31,6 +31,10 @@ analysis = Analysis(
 
 def allowed(row):
     filename = row[0].lower().replace(chr(92), "/")
+    # Windows provides API sets and the UCRT. Hosted runner PATHs may expose extra SDK copies.
+    leaf = filename.rsplit("/", 1)[-1]
+    if leaf == "ucrtbase.dll" or leaf.startswith(("api-ms-win-", "ext-ms-win-")) and leaf.endswith(".dll"):
+        return False
     return not (any(part in filename for part in (
         "reportlab/fonts/", "webbrowserinterop", "win-arm64/", "win-x86/",
         "ffi/dlls/x86/", "darkgarden", "webview/js/lib/polyfill.js"))

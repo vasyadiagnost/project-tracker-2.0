@@ -15,6 +15,10 @@ analysis = Analysis(
 
 def included(item):
     path = item[0].lower().replace(chr(92), "/")
+    # Exclude SDK forwarders from the host. These APIs belong to Windows.
+    leaf = path.rsplit("/", 1)[-1]
+    if leaf == "ucrtbase.dll" or leaf.startswith(("api-ms-win-", "ext-ms-win-")) and leaf.endswith(".dll"):
+        return False
     # The upstream hook collects all data, including install scripts and UIs.
     # build_max.py supplies a verified runtime subset after collection.
     return not path.startswith("playwright/") and not path.endswith(("vcruntime140.dll", "vcruntime140_1.dll"))
