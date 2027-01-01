@@ -4,6 +4,7 @@
 
 * [Тексты лицензий приложения](docs/licenses/Runtime.txt) включают CPython и его компоненты, зависимости Python, React, Tailwind CSS, Lucide и Feather. Для [инструментов разработки, сборки и тестирования](docs/licenses/Tooling.txt) тексты приведены отдельно.
 * Microsoft WebView2 SDK 1.0.3856.49 · [LICENSE](docs/licenses/WebView2-1.0.3856.49-LICENSE.txt) и [NOTICE](docs/licenses/WebView2-1.0.3856.49-NOTICE.txt). Системная среда WebView2 Runtime предоставляется Microsoft отдельно.
+* В комплекте Windows уведомления для помощника MAX, Playwright и Node.js находятся в файле `MAX/THIRD_PARTY_NOTICES.md` и вложенной папке лицензий. Microsoft Edge поставляется отдельно.
 * Вариант macOS arm64 с MAX использует Playwright и входящий в его состав Node.js, cryptography, cffi и pycparser. Для сборки предусмотрены дополнительные уведомления в `macOS-NOTICES.txt` и файлы лицензий в `playwright/driver`. Установленный Google Chrome используется отдельно и не поставляется с приложением. [Состав и проверка](docs/engineering/MACOS.md).
 * [MAX Sender 1.0.0](docs/licenses/MAX-Sender-1.0.0.txt) · MIT, Copyright (c) 2026 vasyadiagnost. Уведомление распространяется на использованные фрагменты компонента.
 * [proxy_tools 0.1.0 / Werkzeug](docs/licenses/proxy_tools-0.1.0.txt) · BSD-3-Clause для исходного фрагмента. Для кода с указанием MIT также приведён текст ниже.

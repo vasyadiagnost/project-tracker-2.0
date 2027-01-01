@@ -189,21 +189,21 @@ def verify_archive(bundle, packages):
     print("Static archive check, PYZ modules", len(pyz.toc))
 
 
-def main():
+def main(output=OUT):
     check(sys.platform == "win32" and platform.machine() == "AMD64" and sys.maxsize > 2**32
           and platform.python_version() == "3.12.10" and Path(sys.prefix).resolve() == ROOT / ".venv",
           "Use the reviewed Windows x64 project environment.")
-    for path in (OUT.parent, OUT):
+    for path in (output.parent, output):
         path.mkdir(exist_ok=True)
         safe(path)
-    final = OUT / NAME
+    final = output / NAME
     check(not os.path.lexists(final), "Existing MAX build. Preserve it before rebuilding.")
     packages = dependencies()
     inputs = [ROOT / "scripts/max_personal.py", ROOT / "tests/chromium_guard.py",
               ROOT / "src/project_tracker/infrastructure/windows_vault.py",
               ROOT / "src/project_tracker/infrastructure/windows_profiles.py", ROOT / "scripts/ProjectTrackerMax.spec"]
     sources = [digest(src) for src in inputs]
-    with TemporaryDirectory(dir=OUT, prefix=".pt-max-") as work:
+    with TemporaryDirectory(dir=output, prefix=".pt-max-") as work:
         temp = Path(work)
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONHASHSEED="0",
                    TEMP=work, TMP=work, PYINSTALLER_CONFIG_DIR=str(temp / "cache"))

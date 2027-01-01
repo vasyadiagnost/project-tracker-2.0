@@ -1,4 +1,4 @@
-"""Fail a public Mac build before dependency installation if the checkout contains profile data."""
+"""Fail a public desktop build before dependency installation if the checkout contains profile data."""
 import re
 from pathlib import Path
 import subprocess
@@ -22,7 +22,8 @@ SECRET = re.compile(
 
 def inspect(root, name):
     path = root / name
-    if (path.suffix not in SUFFIXES and name != ".gitignore") or FORBIDDEN.search(name):
+    if (path.suffix not in SUFFIXES and name not in {".gitignore", ".gitattributes", "scripts/ProjectTracker.spec",
+                                                   "scripts/ProjectTrackerMax.spec", "scripts/WindowsSetup.cs"}) or FORBIDDEN.search(name):
         raise ValueError("Unexpected file in the release tree")
     if not path.is_file() or path.resolve(strict=True) != path or path.stat().st_nlink != 1:
         raise ValueError("Unexpected link in the release tree")

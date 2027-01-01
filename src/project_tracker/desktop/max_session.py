@@ -27,8 +27,11 @@ REFUSALS = {"refused", "login_required", "chat_unavailable", "editor_busy", "sta
 OUTCOMES = REFUSALS | {"staged", "unknown", "submitted", "insert_unverified",
                        "send_unavailable", "not_cleared"}
 
-# A future packaged build requires a new, independently audited manifest.
+# Only the Windows release includes a digest bound to its own bundled helper.
 MANIFEST_SHA = None
+if sys.platform == "win32" and getattr(sys, "frozen", False) and Path(sys.executable).name != "ProjectTrackerQA.exe":
+    from pt_max_manifest import MANIFEST_SHA
+
 SOURCE_SHA = {
     "scripts/max_personal.py": "9efc88af1caff6d5965935c02ad95d09f3233b541a67050f0c465b4a244640c5",
     "src/project_tracker/infrastructure/macos_max.py": "4d9d0d2396b641b25751630d8ec968fde6c10becfc2cbcc484a101ebc972fd6e",

@@ -1,0 +1,86 @@
+name: Project Tracker Windows
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-x64
+  cancel-in-progress: false
+jobs:
+  windows-x64:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PIP_NO_CACHE_DIR: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+          architecture: x64
+      - name: Check release tree for private files before installing dependencies
+        run: python -I -B scripts/macos_source_check.py
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22.2'
+          package-manager-cache: false
+      - name: Prepare isolated Windows dependencies
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -I -B -m venv .venv
+          .\.venv\Scripts\python.exe -I -B scripts/windows_prepare.py
+      - name: Install and test frontend
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          node.exe -e "if(process.version !== 'v22.22.2') process.exit(1)"
+          npm.cmd ci --prefix frontend --ignore-scripts --no-audit --no-fund
+          npm.cmd --prefix frontend test
+      - name: Build application and audit both executables
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          .\.venv\Scripts\python.exe -I -B scripts/build_windows.py
+          .\.venv\Scripts\python.exe -I -B scripts/audit_windows.py
+      - name: Package portable archive and self-extractor
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          .\.venv\Scripts\python.exe -I -B scripts/windows_package.py --directory dist
+          .\.venv\Scripts\python.exe -I -B scripts/windows_setup.py --directory dist
+      - name: Verify the embedded archive without installing or opening the application
+        working-directory: dist
+        timeout-minutes: 4
+        run: |
+          $setup = Get-Item -LiteralPath 'ProjectTracker-Setup-x64.exe'
+          $zip = Get-Item -LiteralPath 'ProjectTracker-2.0.0.dev1-windows-x64.zip'
+          $process = Start-Process -FilePath $setup.FullName -ArgumentList '--verify' -WindowStyle Hidden -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw "Self-extractor verification failed ($($process.ExitCode))" }
+          $lines = foreach ($file in @($zip, $setup)) {
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash.ToLowerInvariant()
+            $line = "$hash  $($file.Name)"
+            $sidecar = $file.FullName + '.sha256'
+            if ((Test-Path -LiteralPath $sidecar) -and [IO.File]::ReadAllText($sidecar).TrimEnd() -cne $line) {
+              throw "Unexpected checksum for $($file.Name)"
+            }
+            $line
+          }
+          $lines
+          [IO.File]::WriteAllText((Join-Path $zip.DirectoryName 'SHA256SUMS.txt'), ($lines -join "`n") + "`n", [Text.Encoding]::ASCII)
+      - name: Upload verified Windows package only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ProjectTracker-Windows-x64
+          path: |
+            dist/ProjectTracker-2.0.0.dev1-windows-x64.zip
+            dist/ProjectTracker-Setup-x64.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

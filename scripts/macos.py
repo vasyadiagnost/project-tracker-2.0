@@ -266,6 +266,7 @@ assets += [(str(root / 'src/project_tracker/domain/templates.json'), 'project_tr
            (str(root / 'THIRD_PARTY_NOTICES.md'), '.'), (str(work / 'macOS-NOTICES.txt'), '.')]
 assets += [(str(f), 'docs/licenses') for f in (root / 'docs/licenses').glob('*.txt')]
 assets += [(str(f), 'docs/user') for f in (root / 'docs/user').glob('*.md')]
+assets += [(str(root / 'docs/engineering' / f), 'docs/engineering') for f in ('MACOS.md','WINDOWS.md')]
 assets += collect_data_files('tzdata')
 excluded = ['webview.platforms.' + item for item in
             ('android','cocoa','winforms','edgechromium','mshtml','qt','gtk','cef')]
